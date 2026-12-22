@@ -1,0 +1,5 @@
+dist/
+licenses/
+*.md
+package-lock.json
+public/mediapipe/

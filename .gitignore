@@ -1,0 +1,45 @@
+# Dependencies and tool caches
+node_modules/
+.tools/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+
+# Build output, release archives and diagnostics
+dist/
+build/
+bin/
+obj/
+coverage/
+*.zip
+*.log
+
+# Browser test profiles
+.chrome*/
+
+# Local configuration and secrets (keep example config)
+.env
+.env.*
+!.env.example
+.npmrc
+
+# Personal notes
+*-dev-notes.md
+
+# Editor and operating-system files
+.idea/
+.vscode/
+.vs/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Vite
+dist-ssr/
+*.local
+
+# Copied from node_modules by scripts/copy-mediapipe-wasm.mjs
+public/mediapipe/
