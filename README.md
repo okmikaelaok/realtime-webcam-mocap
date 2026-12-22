@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Realtime Webcam Mocap</h1>
-  <p><strong>v0.3.0</strong> · Experimental</p>
+  <p><strong>v0.4.0</strong> · Experimental</p>
   <p><strong>See your movements on a 3D avatar in real time, with just a webcam.</strong></p>
   <p>Browser-based motion capture for Human-Technology Interaction research: no suit, no markers, no upload.</p>
   <p><a href="#features">Features</a> · <a href="#future-extending-reachy1-unityproject">Future</a> · <a href="#install">Install</a> · <a href="#build--test">Build & Test</a> · <a href="#license--credits">License</a></p>

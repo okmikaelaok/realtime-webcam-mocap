@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AvatarView } from "@/avatar/avatar-view";
-import { DEFAULT_CLIP, type ClipId } from "@/avatar/clips";
+import { CLIP_REGION_MODES, DEFAULT_CLIP, type ClipId } from "@/avatar/clips";
 import type { ViewControlsHandle } from "@/avatar/view-controls";
 import { CameraPanel } from "@/components/camera-panel";
 import { ClipsPanel } from "@/components/clips-panel";
@@ -66,6 +66,12 @@ export default function App() {
     setModes((current) => ({ ...current, [region]: mode }));
   }, []);
 
+  const selectClip = useCallback((clip: ClipId) => {
+    setClipId(clip);
+    const regionModes = CLIP_REGION_MODES[clip];
+    if (regionModes) setModes(regionModes);
+  }, []);
+
   const stop = useCallback(() => {
     setModes(createRegionModes());
     setPinchPreset("keep");
@@ -79,7 +85,7 @@ export default function App() {
         ...current,
         [region]: current[region] === "off" ? "live" : "off",
       })),
-    selectClip: setClipId,
+    selectClip,
     swapViews: () => setSwapped((current) => !current),
     toggleVideo: cycleView,
     resetView,
@@ -148,7 +154,7 @@ export default function App() {
           />
           <ClipsPanel
             clipId={clipId}
-            onChange={setClipId}
+            onChange={selectClip}
             speed={clipSpeed}
             onSpeedChange={setClipSpeed}
             pinchPreset={pinchPreset}

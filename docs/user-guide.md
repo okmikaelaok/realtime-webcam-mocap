@@ -30,6 +30,8 @@ Each body region has its own mode:
 | **Hold** | Stays in its current pose |
 | **Off** | Not driven; the avatar returns to the rest pose |
 
+**6-7** (`F3`) also sets the regions for you: head and legs Off, everything else Preset. It starts moving right away and replaces any Live or Hold region. The other movements only play on regions you set to Preset yourself.
+
 **When a Live part is not fully in view**, it pauses where it is, and so does everything attached beyond it: a lost elbow pauses the whole lower arm and hand, a lost hand pauses only the hand. The region shows **Paused: not fully in view**. When the part is seen again, it waits 0.3 seconds, then starts slowly. Only **Off**, **Preset** or `Esc` moves it away from that pose.
 
 Hand turning (palm up, palm down) needs the **hand** region on Live. With only the **arm** on Live, the forearm still takes half of the turn.

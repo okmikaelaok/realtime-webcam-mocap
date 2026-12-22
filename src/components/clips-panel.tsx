@@ -35,9 +35,7 @@ export function ClipsPanel({
           orientation="vertical"
           spacing={1}
           value={clipId}
-          onValueChange={(value) => {
-            if (value) onChange(value as ClipId);
-          }}
+          onValueChange={(value) => onChange((value || clipId) as ClipId)}
           aria-label="Movement for body regions set to Preset"
           className="w-full"
         >
@@ -104,7 +102,8 @@ export function ClipsPanel({
           </ToggleGroup>
         </div>
         <p className="text-xs text-muted-foreground">
-          Plays on body regions set to Preset.
+          Plays on body regions set to Preset. 6-7 sets them for you: head and
+          legs Off, the rest Preset.
         </p>
       </div>
     </Panel>
