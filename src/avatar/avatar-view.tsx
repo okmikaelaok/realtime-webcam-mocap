@@ -2,7 +2,7 @@ import { Grid } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, type RefObject } from "react";
 import type { ClipSpeed } from "@/pose-core/clip-speed";
-import type { RegionModes } from "@/pose-core/regions";
+import type { RegionId, RegionModes } from "@/pose-core/regions";
 import type { TrackingFrame } from "@/tracking/use-pose-tracking";
 import type { ClipId } from "./clips";
 import { RiggedAvatar } from "./rigged-avatar";
@@ -14,6 +14,7 @@ interface AvatarViewProps {
   frozen: boolean;
   clipId: ClipId;
   clipSpeed: ClipSpeed;
+  onPausedChange: (regions: RegionId[]) => void;
   controlsRef: RefObject<ViewControlsHandle | null>;
 }
 

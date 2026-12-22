@@ -94,6 +94,15 @@ describe("matchHands", () => {
     expect(outlines.right).toBeNull();
   });
 
+  it("does not trust a hand that is partly outside the picture", () => {
+    const cut = hand("Left", 0.75);
+    cut.points[8] = { x: 0.75, y: -0.02 };
+    const { rolls, pinches, outlines } = matchHands(body(), [cut], ASPECT);
+    expect(rolls.left!.confidence).toBe(0);
+    expect(pinches.left).toBeNull();
+    expect(outlines.left!.clear).toBe(false);
+  });
+
   it("marks the outline unclear whenever the pinch ignores the hand", () => {
     const { outlines, pinches } = matchHands(
       body(),

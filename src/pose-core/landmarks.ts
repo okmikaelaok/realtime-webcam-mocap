@@ -53,3 +53,15 @@ export const toAvatarSpace = (landmark: MediaPipeLandmark): PosePoint => ({
   ...vec3(landmark.x, -landmark.y, -landmark.z),
   visibility: landmark.visibility ?? 0,
 });
+
+export const isInFrame = ({ x, y }: { x: number; y: number }): boolean =>
+  x >= 0 && x <= 1 && y >= 0 && y <= 1;
+
+export const hideOutsideFrame = <
+  T extends { x: number; y: number; visibility?: number },
+>(
+  landmarks: T[],
+): T[] =>
+  landmarks.map((landmark) =>
+    isInFrame(landmark) ? landmark : { ...landmark, visibility: 0 },
+  );

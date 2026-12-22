@@ -136,17 +136,106 @@ describe("RigDriver on the avatar model", () => {
     ).toBe(0);
   });
 
-  it("holds briefly, then eases back to rest when tracking is lost", () => {
+  it("stops where it is when tracking is lost, and never returns to the A-pose", () => {
     const modes = liveLeftArm();
     const lifted = directionTargets({ "UpperArm.L": [1, 0, 0] });
     let now = run(driver, 120, { modes, targets: lifted });
     const upper = bone(root, "UpperArm.L");
     const raised = upper.quaternion.clone();
 
-    now = run(driver, 6, { modes, targets: null }, now);
+    run(driver, 600, { modes, targets: null }, now);
     expect(upper.quaternion.angleTo(raised)).toBeLessThan(1e-9);
+    expect(driver.pausedRegions(modes)).toEqual(["leftArm"]);
+  });
 
-    run(driver, 120, { modes, targets: null }, now);
+  it("starts slowly when a lost arm comes back somewhere else", () => {
+    const modes = liveLeftArm();
+    const upper = bone(root, "UpperArm.L");
+    const at = (x: number, y: number) =>
+      directionTargets({ "UpperArm.L": [x, y, 0], "Forearm.L": [x, y, 0] });
+    let now = run(driver, 120, { modes, targets: at(1, 0) });
+    now = run(driver, 60, { modes, targets: null }, now);
+    const paused = upper.quaternion.clone();
+
+    now = run(driver, 15, { modes, targets: at(0, 1) }, now);
+    expect(upper.quaternion.angleTo(paused)).toBeLessThan(1e-9);
+    now = run(driver, 8, { modes, targets: at(0, 1) }, now);
+    const early = upper.quaternion.angleTo(paused);
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThan(
+      SAFETY.maxAngularSpeedRadPerSecond * FRAME * 8 * 0.25,
+    );
+
+    run(driver, 120, { modes, targets: at(0, 1) }, now);
+    expect(
+      worldDirection(root, "UpperArm.L", "Forearm.L").distanceTo(
+        new Vector3(0, 1, 0),
+      ),
+    ).toBeLessThan(1e-3);
+    expect(driver.pausedRegions(modes)).toEqual([]);
+  });
+
+  it("keeps the upper arm moving when only the wrist is out of view", () => {
+    const modes = liveLeftArm();
+    let now = run(driver, 120, {
+      modes,
+      targets: directionTargets({
+        "UpperArm.L": [1, 0, 0],
+        "Forearm.L": [1, 0, 0],
+      }),
+    });
+    const forearm = bone(root, "Forearm.L").quaternion.clone();
+    now = run(
+      driver,
+      120,
+      { modes, targets: directionTargets({ "UpperArm.L": [0, 1, 0] }) },
+      now,
+    );
+    expect(
+      worldDirection(root, "UpperArm.L", "Forearm.L").distanceTo(
+        new Vector3(0, 1, 0),
+      ),
+    ).toBeLessThan(1e-3);
+    expect(bone(root, "Forearm.L").quaternion.angleTo(forearm)).toBeLessThan(
+      1e-9,
+    );
+  });
+
+  it("pauses everything beyond a lost elbow, even a hand that is still seen", () => {
+    const modes: RegionModes = { ...liveLeftArm(), leftHand: "live" };
+    const all = directionTargets({
+      "UpperArm.L": [1, 0, 0],
+      "Forearm.L": [1, 0, 0],
+      "Palm.L": [1, 0, 0],
+    });
+    const now = run(driver, 120, { modes, targets: all });
+    const palm = bone(root, "Palm.L").quaternion.clone();
+    run(
+      driver,
+      120,
+      { modes, targets: directionTargets({ "Palm.L": [0, 1, 0] }) },
+      now,
+    );
+    expect(bone(root, "Palm.L").quaternion.angleTo(palm)).toBeLessThan(1e-9);
+    expect(driver.isSeen("Palm.L")).toBe(false);
+    expect(driver.pausedRegions(modes)).toEqual(["leftArm", "leftHand"]);
+  });
+
+  it("holds the current pose on Hold and returns to rest only on Off", () => {
+    const upper = bone(root, "UpperArm.L");
+    let now = run(driver, 120, {
+      modes: liveLeftArm(),
+      targets: directionTargets({ "UpperArm.L": [1, 0, 0] }),
+    });
+    const raised = upper.quaternion.clone();
+    now = run(
+      driver,
+      120,
+      { modes: { ...createRegionModes(), leftArm: "hold" } },
+      now,
+    );
+    expect(upper.quaternion.angleTo(raised)).toBeLessThan(1e-9);
+    run(driver, 120, { modes: createRegionModes() }, now);
     expect(upper.quaternion.angleTo(rest.get("UpperArmL")!)).toBeLessThan(1e-6);
   });
 
@@ -309,23 +398,17 @@ describe("RigDriver on the avatar model", () => {
       }
     });
 
-    it("holds the forearm roll briefly, then eases it out, when the hand is hidden", () => {
-      let now = run(driver, 240, { modes, targets: pose([0, 1, 0]) });
+    it("keeps the forearm turned as it was while the hand is hidden", () => {
+      const now = run(driver, 240, { modes, targets: pose([0, 1, 0]) });
       const rolled = forearmRotation();
-      now = run(driver, 6, { modes, targets: pose([0, -1, 0], 0.1) }, now);
-      expect(forearmRotation().angleTo(rolled)).toBeLessThan(1e-6);
       run(driver, 240, { modes, targets: pose([0, -1, 0], 0.1) }, now);
-      expect(forearmRotation().angleTo(rolled)).toBeGreaterThan(0.1);
-      const neutral = forearmRotation();
-      driver.reset();
-      run(driver, 240, { modes, targets: pose([0, 1, 0], 0.1) });
-      expect(forearmRotation().angleTo(neutral)).toBeLessThan(1e-3);
+      expect(forearmRotation().angleTo(rolled)).toBeLessThan(1e-6);
     });
   });
 });
 
 describe("createAvatarRig", () => {
-  it("returns to the Blender A-pose on Hold, even when rebuilt mid-movement", () => {
+  it("returns to the Blender A-pose on Off, even when rebuilt mid-movement", () => {
     const source = loadSkeleton(MODEL);
     const aPose = new Map<string, Quaternion>();
     source.traverse((object) =>
@@ -345,7 +428,7 @@ describe("createAvatarRig", () => {
 
     const second = createAvatarRig(source);
     run(second.driver, 60, {
-      modes: { ...createRegionModes(), leftArm: "hold" },
+      modes: createRegionModes(),
     });
     second.avatar.traverse((object) => {
       expect(object.quaternion.angleTo(aPose.get(object.name)!)).toBeLessThan(

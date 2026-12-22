@@ -7,11 +7,7 @@ import {
   regionOfBone,
 } from "../../src/pose-core/regions";
 import { BONE_NAMES } from "../../src/pose-core/bones";
-import {
-  SAFETY,
-  stepFraction,
-  trackingState,
-} from "../../src/pose-core/safety";
+import { SAFETY, stepFraction, TrackingGate } from "../../src/pose-core/safety";
 
 describe("regions", () => {
   it("start Off, so nothing moves until the Wizard turns a region on", () => {
@@ -66,19 +62,76 @@ describe("stepFraction (angular speed cap)", () => {
   });
 });
 
-describe("trackingState", () => {
-  it("tracks when confidence is high enough", () => {
-    expect(trackingState(0.9, 5000)).toBe("tracking");
+describe("TrackingGate", () => {
+  const FRAME_MS = 20;
+  const follow = (
+    gate: TrackingGate,
+    seen: boolean,
+    fromMs: number,
+    durationMs: number,
+  ) => {
+    const speeds: number[] = [];
+    for (let ms = fromMs; ms < fromMs + durationMs; ms += FRAME_MS) {
+      speeds.push(gate.update(seen, ms));
+    }
+    return speeds;
+  };
+
+  it("waits until a part is steadily seen before it moves", () => {
+    const gate = new TrackingGate();
+    const speeds = follow(gate, true, 0, SAFETY.resumeSteadyMs);
+    expect(Math.max(...speeds)).toBe(0);
+    expect(gate.paused).toBe(true);
   });
 
-  it("holds briefly after tracking drops", () => {
-    expect(trackingState(0.1, SAFETY.lostTrackingHoldMs - 1)).toBe("holding");
-  });
-
-  it("reports lost after the hold time, so the region eases to rest", () => {
-    expect(trackingState(undefined, SAFETY.lostTrackingHoldMs + 1)).toBe(
-      "lost",
+  it("then eases in from zero to full speed", () => {
+    const gate = new TrackingGate();
+    follow(gate, true, 0, SAFETY.resumeSteadyMs);
+    const speeds = follow(
+      gate,
+      true,
+      SAFETY.resumeSteadyMs,
+      SAFETY.resumeRampMs + FRAME_MS,
     );
+    expect(speeds[1]).toBeLessThan(0.05);
+    speeds
+      .slice(1)
+      .forEach((speed, index) =>
+        expect(speed).toBeGreaterThanOrEqual(speeds[index]),
+      );
+    expect(speeds.at(-1)).toBe(1);
+    expect(gate.paused).toBe(false);
+  });
+
+  it("stops at once, but forgives a dropout shorter than the hold time", () => {
+    const gate = new TrackingGate();
+    follow(gate, true, 0, 2000);
+    expect(gate.update(false, 2000)).toBe(0);
+    expect(gate.paused).toBe(false);
+    expect(gate.update(true, 2100)).toBe(1);
+  });
+
+  it("pauses after a longer loss and eases in again", () => {
+    const gate = new TrackingGate();
+    follow(gate, true, 0, 2000);
+    follow(gate, false, 2000, SAFETY.lostTrackingHoldMs + 100);
+    expect(gate.paused).toBe(true);
+    expect(gate.update(true, 3000)).toBe(0);
+  });
+
+  it("starts the wait again when a part flickers at the edge", () => {
+    const gate = new TrackingGate();
+    let fastest = 0;
+    for (let ms = 0; ms < 3000; ms += FRAME_MS) {
+      fastest = Math.max(fastest, gate.update((ms / FRAME_MS) % 5 !== 0, ms));
+    }
+    expect(fastest).toBe(0);
+  });
+
+  it("eases in after a gap without updates, such as the clutch", () => {
+    const gate = new TrackingGate();
+    follow(gate, true, 0, 2000);
+    expect(gate.update(true, 5000)).toBe(0);
   });
 });
 

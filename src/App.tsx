@@ -38,6 +38,7 @@ export default function App() {
   const [clipSpeed, setClipSpeed] = useState(DEFAULT_CLIP_SPEED);
   const [pinchPreset, setPinchPreset] = useState<PinchPreset>("keep");
   const [frozen, setFrozen] = useState(false);
+  const [paused, setPaused] = useState<RegionId[]>([]);
   const pinches = usePinches(tracking.frameRef, {
     modes,
     preset: pinchPreset,
@@ -102,6 +103,7 @@ export default function App() {
         frozen={frozen}
         clipId={clipId}
         clipSpeed={clipSpeed}
+        onPausedChange={setPaused}
         controlsRef={controlsRef}
       />
       <PinchMeters {...pinches} />
@@ -138,7 +140,12 @@ export default function App() {
         <div className="min-h-0">{swapped ? robotCamera : avatar}</div>
 
         <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-3">
-          <RegionsPanel modes={modes} onChange={setRegion} />
+          <RegionsPanel
+            modes={modes}
+            paused={paused}
+            cameraOn={tracking.status === "on"}
+            onChange={setRegion}
+          />
           <ClipsPanel
             clipId={clipId}
             onChange={setClipId}

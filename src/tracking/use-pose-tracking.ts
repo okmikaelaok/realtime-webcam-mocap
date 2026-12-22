@@ -10,8 +10,20 @@ import {
 } from "@/pose-core/body-targets";
 import type { HandPoses } from "@/pose-core/fingers";
 import { HandPoseFilter } from "@/pose-core/hand-pose-filter";
-import { matchHands, NO_HANDS, type MatchedHands } from "@/pose-core/hands";
-import { LANDMARK, LANDMARK_COUNT, toAvatarSpace } from "@/pose-core/landmarks";
+import {
+  HAND_POINT_COUNT,
+  matchHands,
+  NO_HANDS,
+  type HandOutline,
+  type MatchedHands,
+} from "@/pose-core/hands";
+import { ImagePointFilter } from "@/pose-core/image-point-filter";
+import {
+  hideOutsideFrame,
+  LANDMARK,
+  LANDMARK_COUNT,
+  toAvatarSpace,
+} from "@/pose-core/landmarks";
 import { PoseFilter } from "@/pose-core/one-euro-filter";
 import { normalize } from "@/pose-core/vec3";
 import { createHandTracker, type HandTracker } from "./hand-tracker";
@@ -115,6 +127,11 @@ export const usePoseTracking = () => {
     left: new HandPoseFilter(),
     right: new HandPoseFilter(),
   });
+  const previewFiltersRef = useRef({
+    body: new ImagePointFilter(LANDMARK_COUNT),
+    left: new ImagePointFilter(HAND_POINT_COUNT),
+    right: new ImagePointFilter(HAND_POINT_COUNT),
+  });
   const wantsMaskRef = useRef(false);
   const wantsHandsRef = useRef(false);
   const sessionRef = useRef(0);
@@ -143,6 +160,9 @@ export const usePoseTracking = () => {
     rollFiltersRef.current.right.reset();
     fingerFiltersRef.current.left.reset();
     fingerFiltersRef.current.right.reset();
+    Object.values(previewFiltersRef.current).forEach((filter) =>
+      filter.reset(),
+    );
     if (video) video.srcObject = null;
     frameRef.current = null;
     filterRef.current.reset();
@@ -203,6 +223,21 @@ export const usePoseTracking = () => {
       left: fingerFiltersRef.current.left.smooth(fingers.left, timeSeconds),
       right: fingerFiltersRef.current.right.smooth(fingers.right, timeSeconds),
     });
+
+    const smoothOutlines = (
+      outlines: MatchedHands["outlines"],
+      timeSeconds: number,
+    ): MatchedHands["outlines"] => {
+      const smooth = (side: "left" | "right"): HandOutline | null => {
+        const outline = outlines[side];
+        const points = previewFiltersRef.current[side].smooth(
+          outline?.points ?? null,
+          timeSeconds,
+        );
+        return outline && points && { ...outline, points };
+      };
+      return { left: smooth("left"), right: smooth("right") };
+    };
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -287,7 +322,9 @@ export const usePoseTracking = () => {
           });
           const result = detected as PoseLandmarkerResult | null;
           if (!result) return;
-          const imageLandmarks = result.landmarks[0] ?? null;
+          const imageLandmarks = result.landmarks[0]
+            ? hideOutsideFrame(result.landmarks[0])
+            : null;
           const worldLandmarks = result.worldLandmarks[0] ?? null;
 
           if (imageLandmarks && worldLandmarks) {
@@ -309,9 +346,12 @@ export const usePoseTracking = () => {
             );
             const smoothed = filterRef.current.filter(points, startedAt / 1000);
             frameRef.current = {
-              imageLandmarks,
+              imageLandmarks: previewFiltersRef.current.body.smooth(
+                imageLandmarks,
+                startedAt / 1000,
+              ),
               pinches,
-              handOutlines: outlines,
+              handOutlines: smoothOutlines(outlines, startedAt / 1000),
               fingers: smoothFingers(fingers, startedAt / 1000),
               targets: computeBodyTargets(
                 smoothed,
@@ -323,9 +363,12 @@ export const usePoseTracking = () => {
           } else {
             filterRef.current.reset();
             frameRef.current = {
-              imageLandmarks: null,
+              imageLandmarks: previewFiltersRef.current.body.smooth(
+                null,
+                startedAt / 1000,
+              ),
               pinches: NO_HANDS.pinches,
-              handOutlines: NO_HANDS.outlines,
+              handOutlines: smoothOutlines(NO_HANDS.outlines, startedAt / 1000),
               fingers: smoothFingers(NO_HANDS.fingers, startedAt / 1000),
               targets: null,
               silhouette: null,

@@ -157,7 +157,7 @@ Not every robot has legs, so the body is split into regions that can be turned o
 | --- | --- |
 | **Live** | The Wizard's tracked pose |
 | **Preset** (`clip` in the code) | A ready-made animation (e.g. `Walking` on the legs) |
-| **Hold** | Stays in its rest pose |
+| **Hold** | Stays in its current pose |
 | **Off** | Not sent to the robot; dimmed on the avatar |
 
 - **A filter after the solver:** the solver computes every bone; region modes decide what passes through.
@@ -172,7 +172,8 @@ Not every robot has legs, so the body is split into regions that can be turned o
 - Regions start **Off**; the Wizard turns them on on purpose.
 - Every joint is clamped to its limits; speed and acceleration are capped; sudden jumps are smoothed. Clips obey the same speed cap as tracking.
 - Clip playback starts at 0.5× and never exceeds the recorded speed (0.25×, 0.5×, 0.75×, 1×).
-- When tracking is lost, the region holds or eases to its rest pose; it never jumps.
+- When a body part is not fully in view, it pauses in place, together with everything attached beyond it (a lost elbow also pauses the hand). It never returns to the rest pose by itself.
+- When the part is seen again, it waits 0.3 seconds, then eases in to normal speed over 0.7 seconds.
 - **Stop** is always visible, with `Esc` as a shortcut from any screen.
 - **Clutch:** holding a key freezes the output while the Wizard uses the mouse (see [UI design](ui-design.md)).
 - Test every motion change in Avatar test mode and the simulator before the real robot.

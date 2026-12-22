@@ -13,21 +13,37 @@ import { Panel } from "./panel";
 
 interface RegionsPanelProps {
   modes: RegionModes;
+  paused: readonly RegionId[];
+  cameraOn: boolean;
   onChange: (region: RegionId, mode: RegionMode) => void;
 }
 
-export function RegionsPanel({ modes, onChange }: RegionsPanelProps) {
+export function RegionsPanel({
+  modes,
+  paused,
+  cameraOn,
+  onChange,
+}: RegionsPanelProps) {
   return (
     <Panel title="Body regions">
       <ul className="flex flex-col gap-1 overflow-y-auto p-2">
         {REGION_IDS.map((region, index) => (
           <li
             key={region}
-            className="flex items-center justify-between gap-2 rounded-lg px-1 py-1"
+            className="flex items-center justify-between gap-2 min-h-11 rounded-lg px-1 py-1"
           >
             <span className="flex items-center gap-2">
               <Kbd>{index + 1}</Kbd>
-              <span className="font-medium">{REGION_LABELS[region]}</span>
+              <span className="flex flex-col">
+                <span className="font-medium">{REGION_LABELS[region]}</span>
+                {modes[region] === "live" && paused.includes(region) && (
+                  <span className="text-xs text-amber-300">
+                    {cameraOn
+                      ? "Paused: not fully in view"
+                      : "Paused: camera is off"}
+                  </span>
+                )}
+              </span>
             </span>
             <ToggleGroup
               type="single"

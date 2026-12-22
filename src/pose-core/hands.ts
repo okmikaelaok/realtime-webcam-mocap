@@ -6,7 +6,7 @@ import {
   type TrackedHandPose,
 } from "./fingers";
 import { pinchOpenness, type PinchPoints } from "./pinch";
-import { LANDMARK } from "./landmarks";
+import { isInFrame, LANDMARK } from "./landmarks";
 import { SAFETY } from "./safety";
 import { direction, type Vec3 } from "./vec3";
 
@@ -45,6 +45,8 @@ export const NO_HANDS: MatchedHands = {
   outlines: { left: null, right: null },
   fingers: { left: null, right: null },
 };
+
+export const HAND_POINT_COUNT = 21;
 
 export const HAND_LANDMARK = {
   wrist: 0,
@@ -118,7 +120,8 @@ export const matchHands = (
     if (nearby.length !== 1 || nearby[0].label !== label) return null;
 
     const [hand] = nearby;
-    return { ...hand, score: Math.min(visibility, hand.score) };
+    const complete = hand.points.every(isInFrame);
+    return { ...hand, score: complete ? Math.min(visibility, hand.score) : 0 };
   };
 
   const left = handAt("left");

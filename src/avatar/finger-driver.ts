@@ -10,7 +10,12 @@ import {
   type Side,
 } from "@/pose-core/fingers";
 import type { RegionModes } from "@/pose-core/regions";
-import { stepFraction, trackingState } from "@/pose-core/safety";
+import {
+  isTrusted,
+  SAFETY,
+  stepFraction,
+  TrackingGate,
+} from "@/pose-core/safety";
 import type { Vec3 } from "@/pose-core/vec3";
 
 const SIDES: readonly { side: Side; suffix: "L" | "R" }[] = [
@@ -40,7 +45,7 @@ interface Hand {
   side: Side;
   frame: PalmFrame;
   fingers: Finger[];
-  lastGoodMs: number;
+  gate: TrackingGate;
 }
 
 export interface FingerUpdate {
@@ -49,6 +54,7 @@ export interface FingerUpdate {
   dtSeconds: number;
   nowMs: number;
   frozen: boolean;
+  blocked?: Record<Side, boolean>;
 }
 
 const FINGER_BONES: readonly FingerPart[] = ["proximal", "middle", "distal"];
@@ -102,9 +108,7 @@ const createHand = (
     knuckle("Pinky"),
     side,
   );
-  return (
-    frame && { side, frame, fingers, lastGoodMs: Number.NEGATIVE_INFINITY }
-  );
+  return frame && { side, frame, fingers, gate: new TrackingGate() };
 };
 
 export class FingerDriver {
@@ -127,14 +131,18 @@ export class FingerDriver {
     return this.hands.length === SIDES.length;
   }
 
-  update({ poses, modes, dtSeconds, nowMs, frozen }: FingerUpdate): void {
+  update(update: FingerUpdate): void {
+    const { dtSeconds, frozen } = update;
     if (frozen) return;
     for (const hand of this.hands) {
-      this.aim(hand, poses, modes, nowMs);
+      const speed = this.aim(hand, update);
       for (const { joints } of hand.fingers) {
         for (const joint of joints) {
           const angle = joint.current.angleTo(joint.desired);
-          joint.current.slerp(joint.desired, stepFraction(angle, dtSeconds));
+          joint.current.slerp(
+            joint.desired,
+            stepFraction(angle, dtSeconds, speed),
+          );
           joint.object.quaternion.copy(joint.current);
         }
       }
@@ -143,18 +151,14 @@ export class FingerDriver {
 
   private aim(
     hand: Hand,
-    poses: HandPoses | null,
-    modes: RegionModes,
-    nowMs: number,
-  ): void {
-    const live = modes[`${hand.side}Hand`] === "live";
-    const tracked = live ? poses?.[hand.side] : null;
-    const state = live
-      ? trackingState(tracked?.confidence, nowMs - hand.lastGoodMs)
-      : "lost";
+    { poses, modes, nowMs, blocked }: FingerUpdate,
+  ): number {
+    const mode = modes[`${hand.side}Hand`];
+    const tracked = mode === "live" ? poses?.[hand.side] : null;
+    const seen = isTrusted(tracked?.confidence) && !blocked?.[hand.side];
+    const pace = hand.gate.update(seen, nowMs);
 
-    if (state === "tracking" && tracked) {
-      hand.lastGoodMs = nowMs;
+    if (tracked && pace > 0) {
       for (const { id, joints } of hand.fingers) {
         this.parent.identity();
         for (const joint of joints) {
@@ -162,15 +166,17 @@ export class FingerDriver {
           this.parent.multiply(joint.desired);
         }
       }
-      return;
+      return SAFETY.maxAngularSpeedRadPerSecond * pace;
     }
 
+    if (mode !== "live") hand.gate.reset();
+    const stays = mode === "live" || mode === "hold";
     for (const { joints } of hand.fingers) {
       for (const joint of joints) {
-        joint.desired.copy(state === "holding" ? joint.current : joint.rest);
+        joint.desired.copy(stays ? joint.current : joint.rest);
       }
     }
-    if (state === "lost") hand.lastGoodMs = Number.NEGATIVE_INFINITY;
+    return SAFETY.maxAngularSpeedRadPerSecond;
   }
 
   private solve(

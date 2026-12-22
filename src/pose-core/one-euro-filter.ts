@@ -7,7 +7,7 @@ export interface OneEuroSettings {
 }
 
 export const DEFAULT_ONE_EURO: OneEuroSettings = {
-  minCutoff: 1.0,
+  minCutoff: 0.5,
   beta: 0.8,
   derivativeCutoff: 1.0,
 };

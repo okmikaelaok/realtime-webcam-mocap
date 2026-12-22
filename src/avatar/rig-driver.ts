@@ -6,12 +6,18 @@ import type {
 } from "@/pose-core/body-targets";
 import { BONE_CHILD, BONE_NAMES, type BoneName } from "@/pose-core/bones";
 import {
+  REGION_IDS,
   regionOfBone,
   type RegionId,
   type RegionModes,
 } from "@/pose-core/regions";
 import { continuousRoll, rollAngle } from "@/pose-core/roll";
-import { stepFraction, trackingState } from "@/pose-core/safety";
+import {
+  isTrusted,
+  SAFETY,
+  stepFraction,
+  TrackingGate,
+} from "@/pose-core/safety";
 import { HAND_KNUCKLE, ROLL_BONES, thumbwardLocal } from "./hand-axes";
 
 export const rigNodeName = (bone: BoneName): string =>
@@ -21,7 +27,7 @@ interface BoneRoll {
   restThumbwardLocal: Vector3;
   share: number;
   angle: number;
-  lastGoodMs: number;
+  gate: TrackingGate;
 }
 
 interface DrivenBone {
@@ -32,7 +38,8 @@ interface DrivenBone {
   restInAvatar: Quaternion;
   restDirectionLocal: Vector3;
   current: Quaternion;
-  lastGoodMs: number;
+  gate: TrackingGate;
+  heldBy: DrivenBone | null;
   roll: BoneRoll | null;
 }
 
@@ -46,6 +53,17 @@ export interface RigUpdate {
 }
 
 const BONE_AXIS = new Vector3(0, 1, 0);
+
+const HELD_BY: Partial<Record<BoneName, BoneName>> = {
+  "Forearm.L": "UpperArm.L",
+  "Palm.L": "Forearm.L",
+  "Forearm.R": "UpperArm.R",
+  "Palm.R": "Forearm.R",
+  "Shin.L": "Thigh.L",
+  "Foot.L": "Shin.L",
+  "Shin.R": "Thigh.R",
+  "Foot.R": "Shin.R",
+};
 
 const createRoll = (
   avatar: Object3D,
@@ -63,14 +81,14 @@ const createRoll = (
       .normalize(),
     share: settings.share,
     angle: 0,
-    lastGoodMs: Number.NEGATIVE_INFINITY,
+    gate: new TrackingGate(),
   };
 };
 
 const clearRoll = (roll: BoneRoll | null) => {
   if (!roll) return;
   roll.angle = 0;
-  roll.lastGoodMs = Number.NEGATIVE_INFINITY;
+  roll.gate.reset();
 };
 
 export class RigDriver {
@@ -127,7 +145,9 @@ export class RigDriver {
           .multiply(object.getWorldQuaternion(new Quaternion())),
         restDirectionLocal,
         current: object.quaternion.clone(),
-        lastGoodMs: Number.NEGATIVE_INFINITY,
+        gate: new TrackingGate(),
+        heldBy:
+          this.bones.find((other) => other.name === HELD_BY[name]) ?? null,
         roll: createRoll(avatar, name, object),
       });
     }
@@ -145,48 +165,73 @@ export class RigDriver {
     this.avatar.getWorldQuaternion(this.avatarQuat);
 
     for (const bone of this.bones) {
-      const mode = bone.region ? modes[bone.region] : "hold";
-      if (mode !== "live") clearRoll(bone.roll);
+      const mode = bone.region ? modes[bone.region] : "off";
+      let speed: number = SAFETY.maxAngularSpeedRadPerSecond;
 
-      if (mode === "clip") {
-        this.desired.copy(clipPose?.get(bone.name) ?? bone.restLocal);
-      } else if (mode === "live") {
+      if (mode === "live") {
         const target = targets?.[bone.name];
-        const state = trackingState(
-          target?.confidence,
-          nowMs - bone.lastGoodMs,
-        );
-        if (state === "tracking" && target) {
-          bone.lastGoodMs = nowMs;
-          this.solve(bone, target, nowMs);
-        } else if (state === "holding") {
+        const seen =
+          isTrusted(target?.confidence) && !this.isHeldBack(bone, modes);
+        const pace = bone.gate.update(seen, nowMs);
+        speed *= pace;
+        if (target && pace > 0) this.solve(bone, target, nowMs, dtSeconds);
+        else this.desired.copy(bone.current);
+      } else {
+        bone.gate.reset();
+        if (mode === "hold") {
+          bone.roll?.gate.reset();
           this.desired.copy(bone.current);
         } else {
           clearRoll(bone.roll);
-          this.desired.copy(bone.restLocal);
+          this.desired.copy(
+            (mode === "clip" && clipPose?.get(bone.name)) || bone.restLocal,
+          );
         }
-      } else {
-        this.desired.copy(bone.restLocal);
       }
 
       const angle = bone.current.angleTo(this.desired);
-      bone.current.slerp(this.desired, stepFraction(angle, dtSeconds));
+      bone.current.slerp(this.desired, stepFraction(angle, dtSeconds, speed));
       bone.object.quaternion.copy(bone.current);
       bone.object.updateMatrixWorld(true);
     }
+  }
+
+  isSeen(name: BoneName): boolean {
+    return this.bones.find((bone) => bone.name === name)?.gate.seen ?? false;
+  }
+
+  pausedRegions(modes: RegionModes): RegionId[] {
+    return REGION_IDS.filter(
+      (region) =>
+        modes[region] === "live" &&
+        this.bones.some((bone) => bone.region === region && bone.gate.paused),
+    );
   }
 
   reset(): void {
     for (const bone of this.bones) {
       bone.current.copy(bone.restLocal);
       bone.object.quaternion.copy(bone.restLocal);
-      bone.lastGoodMs = Number.NEGATIVE_INFINITY;
+      bone.gate.reset();
       clearRoll(bone.roll);
     }
     this.avatar.updateMatrixWorld(true);
   }
 
-  private solve(bone: DrivenBone, target: BoneTarget, nowMs: number): void {
+  private isHeldBack({ heldBy }: DrivenBone, modes: RegionModes): boolean {
+    return (
+      heldBy?.region != null &&
+      modes[heldBy.region] === "live" &&
+      !heldBy.gate.seen
+    );
+  }
+
+  private solve(
+    bone: DrivenBone,
+    target: BoneTarget,
+    nowMs: number,
+    dtSeconds: number,
+  ): void {
     const parent = bone.object.parent;
     if (parent) parent.getWorldQuaternion(this.parentQuat);
     else this.parentQuat.identity();
@@ -207,7 +252,7 @@ export class RigDriver {
         this.targetDirection,
       );
       this.desired.premultiply(this.frameQuat);
-      if (bone.roll) this.applyRoll(bone.roll, target, nowMs);
+      if (bone.roll) this.applyRoll(bone.roll, target, nowMs, dtSeconds);
       this.desired.premultiply(this.parentInverse);
       return;
     }
@@ -234,6 +279,7 @@ export class RigDriver {
     roll: BoneRoll,
     target: DirectionTarget,
     nowMs: number,
+    dtSeconds: number,
   ): void {
     this.restThumbward
       .copy(roll.restThumbwardLocal)
@@ -249,15 +295,13 @@ export class RigDriver {
       );
     }
 
-    const state = trackingState(
-      measured === null ? undefined : target.roll?.confidence,
-      nowMs - roll.lastGoodMs,
-    );
-    if (state === "tracking" && measured !== null) {
-      roll.lastGoodMs = nowMs;
-      roll.angle = continuousRoll(roll.angle, measured);
-    } else if (state === "lost") {
-      roll.angle = 0;
+    const seen = measured !== null && isTrusted(target.roll?.confidence);
+    const pace = roll.gate.update(seen, nowMs);
+    if (measured !== null && pace > 0) {
+      const turn = continuousRoll(roll.angle, measured) - roll.angle;
+      const speed = SAFETY.maxAngularSpeedRadPerSecond * pace;
+      roll.angle +=
+        pace < 1 ? turn * stepFraction(Math.abs(turn), dtSeconds, speed) : turn;
     }
 
     this.frameQuat.setFromAxisAngle(

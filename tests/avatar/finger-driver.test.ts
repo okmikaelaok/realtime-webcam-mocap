@@ -151,13 +151,38 @@ describe("FingerDriver", () => {
     }
   });
 
-  it("holds briefly when the hand is lost, then eases to rest", () => {
+  it("stops where they are when the hand is lost, and never opens by itself", () => {
     run(120, { poses: poses(FIST) });
     const fist = snapshot();
-    run(12, { poses: null });
+    run(600, { poses: null });
     expect(largestMove(fist)).toBeLessThan(1e-6);
-    run(120, { poses: null });
-    expect(largestMove(rest)).toBeLessThan(1e-6);
+  });
+
+  it("starts slowly when a lost hand comes back", () => {
+    run(120, { poses: poses(FIST) });
+    run(60, { poses: null });
+    const fist = snapshot();
+    run(15, { poses: poses(OPEN) });
+    expect(largestMove(fist)).toBeLessThan(1e-6);
+    run(8, { poses: poses(OPEN) });
+    expect(largestMove(fist)).toBeGreaterThan(0);
+    expect(largestMove(fist)).toBeLessThan(
+      SAFETY.maxAngularSpeedRadPerSecond * FRAME * 8 * 0.25,
+    );
+  });
+
+  it("pauses the fingers while the arm holding them is paused", () => {
+    run(120, { poses: poses(FIST) });
+    const fist = snapshot();
+    run(120, { poses: poses(OPEN), blocked: { left: true, right: true } });
+    expect(largestMove(fist)).toBeLessThan(1e-6);
+  });
+
+  it("keeps the current fingers on Hold", () => {
+    run(120, { poses: poses(FIST) });
+    const fist = snapshot();
+    run(120, { poses: poses(OPEN), modes: modes("hold") });
+    expect(largestMove(fist)).toBeLessThan(1e-6);
   });
 
   it("ignores a hand it does not trust", () => {
@@ -172,12 +197,9 @@ describe("FingerDriver", () => {
     expect(largestMove(fist)).toBeLessThan(1e-6);
   });
 
-  it.each(["off", "hold", "clip"] as const)(
-    "rests when the hand is on %s",
-    (mode) => {
-      run(120, { poses: poses(FIST) });
-      run(120, { poses: poses(FIST), modes: modes(mode) });
-      expect(largestMove(rest)).toBeLessThan(1e-6);
-    },
-  );
+  it.each(["off", "clip"] as const)("rests when the hand is on %s", (mode) => {
+    run(120, { poses: poses(FIST) });
+    run(120, { poses: poses(FIST), modes: modes(mode) });
+    expect(largestMove(rest)).toBeLessThan(1e-6);
+  });
 });

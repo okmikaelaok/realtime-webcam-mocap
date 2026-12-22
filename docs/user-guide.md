@@ -27,12 +27,14 @@ Each body region has its own mode:
 | --- | --- |
 | **Live** | Follows the Wizard's body |
 | **Preset** | Plays the movement picked under **Preset movements** (`F1` to `F3`; speed with `-` and `+`) |
-| **Hold** | Stays in the rest pose |
+| **Hold** | Stays in its current pose |
 | **Off** | Not driven; the avatar returns to the rest pose |
+
+**When a Live part is not fully in view**, it pauses where it is, and so does everything attached beyond it: a lost elbow pauses the whole lower arm and hand, a lost hand pauses only the hand. The region shows **Paused: not fully in view**. When the part is seen again, it waits 0.3 seconds, then starts slowly. Only **Off**, **Preset** or `Esc` moves it away from that pose.
 
 Hand turning (palm up, palm down) needs the **hand** region on Live. With only the **arm** on Live, the forearm still takes half of the turn.
 
-The status bar shows **Hand turning**: Both, Left only, Right only, Not found or Unavailable. A hand is ignored if the two tracking models disagree on which side it is, or if it is not at the Wizard's wrist. When a hand is ignored or hidden, its turn is held for 0.3 seconds, then eases back.
+The status bar shows **Hand turning**: Both, Left only, Right only, Not found or Unavailable. A hand is ignored if the two tracking models disagree on which side it is, or if it is not at the Wizard's wrist. When a hand is ignored or hidden, its turn stays as it is.
 
 ## Pinch
 
@@ -40,7 +42,7 @@ The app shows how open or closed each hand is: one **pinch** bar per hand at the
 
 - **Live:** touch your thumb and index fingertips together to close, or fold your whole hand against your thumb; spread your fingers to open. The app measures the gap between thumb and index fingertips, relative to your hand size.
 - **Finger lines on the camera preview** show what the hand model sees, while an arm or hand is Live. Each finger has its own color while the hand is Live. Solid finger lines: the hand is trusted. Dashed finger lines, or only a few short lines from the wrist: the hand is not trusted and the pinch reading waits.
-- The avatar's fingers follow yours while that **hand** is Live. When the hand is hidden or not trusted, they hold for 0.3 seconds, then ease back to rest. They are for viewing only: the pinch bar shows the output, so check the bar, not the avatar's fingers.
+- The avatar's fingers follow yours while that **hand** is Live. When the hand is hidden or not trusted, they stay as they are. They are for viewing only: the pinch bar shows the output, so check the bar, not the avatar's fingers.
 - Keep your hand facing the camera and move slowly: fast or side-on movements are often missed, and the pinch reading then waits.
 - **Preset:** uses the **Pinch** choice under **Preset movements** (Keep, Open, Half, Closed) for every hand set to Preset. The preset movements have no finger movement of their own.
 - **When your hand is hidden, blurry or not trusted, the pinch reading stays exactly as it is.** It also stays as it is on Hold, Off, `Space` and `Esc`, so stopping never drops an object, but it also never lets go. To release, open your hand on Live or choose Open on Preset.

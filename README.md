@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Realtime Webcam Mocap</h1>
-  <p><strong>v0.2.0</strong> · Experimental</p>
+  <p><strong>v0.3.0</strong> · Experimental</p>
   <p><strong>See your movements on a 3D avatar in real time, with just a webcam.</strong></p>
   <p>Browser-based motion capture for Human-Technology Interaction research: no suit, no markers, no upload.</p>
   <p><a href="#features">Features</a> · <a href="#future-extending-reachy1-unityproject">Future</a> · <a href="#install">Install</a> · <a href="#build--test">Build & Test</a> · <a href="#license--credits">License</a></p>
@@ -25,9 +25,10 @@ It is also being developed with future features of [reachy1-unityproject](https:
 - **Fingers:** the avatar's fingers curl, spread and pinch with yours.
 - **3D avatar preview:** orbit, zoom, X Y Z axes and a reset button.
 - **Pinch:** touch thumb and index finger to close, spread to open. It holds still when your hand is lost.
+- **Steady movement:** One Euro filters smooth the avatar and the camera overlay: more when you stand still, less when you move fast.
 - **Camera views:** video, silhouette or skeleton only, so you can hide yourself and your room. Finger lines, and separate fingers in the silhouette, appear while an arm or hand is Live.
 - **Body regions:** head, torso, arms, hands and legs each have a mode: Live (tracked), Preset (plays a ready-made movement), Hold or Off. Every region starts Off.
-- **Safety built in:** joint speed is capped, preset movements start at half speed, low-confidence tracking is ignored, lost tracking eases back to rest, and Stop (`Esc`) turns every region Off.
+- **Safety built in:** joint speed is capped, preset movements start at half speed, low-confidence tracking is ignored, a body part that leaves the camera view pauses in place and starts again slowly, and Stop (`Esc`) turns every region Off.
 - **Clutch:** hold `Space` to freeze the output while you use the mouse.
 - **Privacy:** video stays on the device; a Content Security Policy blocks requests to other servers.
 
