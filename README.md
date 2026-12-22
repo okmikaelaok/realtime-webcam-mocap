@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Realtime Webcam Mocap</h1>
-  <p><strong>v0.4.0</strong> · Experimental</p>
+  <p><strong>v0.4.1</strong> · Experimental</p>
   <p><strong>See your movements on a 3D avatar in real time, with just a webcam.</strong></p>
   <p>Browser-based motion capture for Human-Technology Interaction research: no suit, no markers, no upload.</p>
   <p><a href="#features">Features</a> · <a href="#future-extending-reachy1-unityproject">Future</a> · <a href="#install">Install</a> · <a href="#build--test">Build & Test</a> · <a href="#license--credits">License</a></p>
@@ -46,12 +46,21 @@ A real robot near people needs its own safety work first, such as joint limits, 
 
 You need [Node.js](https://nodejs.org/) 22.12 or newer on an LTS line (22, 24 or 26), a webcam, and a current browser (Chrome or Edge recommended).
 
-```sh
-npm install
-npm run dev
-```
+1. Download the project (**Code** > **Download ZIP**, or a [release](https://github.com/okmikaelaok/realtime-webcam-mocap/releases)) and unzip it.
+2. Open the unzipped folder. You're in the right place when you see a file called `package.json`. If you see another folder with the same name, open that one.
+3. Open a terminal **in that folder**. On Windows 11: right-click an empty spot in the folder and choose **Open in Terminal**.
+4. Install the app (only needed the first time), then start it:
 
-Open the address Vite prints (usually `http://localhost:5173`), click **Start camera** and allow camera access. Then turn on a region with its number key (`1` to `7`) or its **Live** button.
+   ```sh
+   npm install
+   npm run dev
+   ```
+
+5. Keep the terminal open and go to the address it shows (usually `http://localhost:5173`).
+6. Click **Start camera** and allow camera access.
+7. Turn on a region with its number key (`1` to `7`) or its **Live** button. `Esc` turns every region Off.
+
+**Error about `package.json`?** The terminal is in the wrong folder: go back to step 2. To close the app, press `Ctrl` + `C` in the terminal.
 
 ## Limitations
 
