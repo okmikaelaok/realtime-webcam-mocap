@@ -6,11 +6,16 @@ export interface SilhouetteMask {
   alpha: Uint8ClampedArray;
 }
 
-const MASK_STEP = 4;
-const PERSON_THRESHOLD = 0.5;
+const MASK_STEP = 2;
+const EDGE_START = 0.4;
+const EDGE_END = 0.6;
+const VISIBLE_ALPHA = 128;
 
-const alphaOf = (confidence: number) =>
-  confidence >= PERSON_THRESHOLD ? 255 : 0;
+const alphaOf = (confidence: number) => {
+  const position = (confidence - EDGE_START) / (EDGE_END - EDGE_START);
+  const clamped = Math.min(1, Math.max(0, position));
+  return Math.round(255 * clamped * clamped * (3 - 2 * clamped));
+};
 
 export const toSilhouetteMask = (
   confidence: Float32Array,
@@ -44,7 +49,7 @@ export const fromRedChannel = (
 };
 
 export const showsPerson = (mask: SilhouetteMask | null | undefined): boolean =>
-  mask?.alpha.some((value) => value > 0) ?? false;
+  mask?.alpha.some((value) => value >= VISIBLE_ALPHA) ?? false;
 
 const readTexture = (
   gl: WebGL2RenderingContext,
@@ -96,7 +101,7 @@ const readTexture = (
       width,
       height,
       gl.COLOR_BUFFER_BIT,
-      gl.NEAREST,
+      gl.LINEAR,
     );
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target);
     const rgba = new Uint8Array(width * height * 4);

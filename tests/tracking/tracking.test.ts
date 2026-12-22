@@ -24,6 +24,31 @@ describe("fromRedChannel", () => {
   });
 });
 
+describe("mask edges", () => {
+  const alphaAt = (confidence: number) =>
+    toSilhouetteMask(new Float32Array([confidence]), 1, 1, 1).alpha[0];
+
+  it("fades through the edge, so the outline has no stair-steps", () => {
+    expect(alphaAt(0.3)).toBe(0);
+    expect(alphaAt(0.45)).toBeGreaterThan(0);
+    expect(alphaAt(0.45)).toBeLessThan(alphaAt(0.5));
+    expect(alphaAt(0.5)).toBe(128);
+    expect(alphaAt(0.55)).toBeLessThan(255);
+    expect(alphaAt(0.7)).toBe(255);
+  });
+
+  it("keeps half the camera size by default, for detail in hands", () => {
+    const mask = toSilhouetteMask(new Float32Array(16), 4, 4);
+    expect([mask.width, mask.height]).toEqual([2, 2]);
+  });
+
+  it("does not count a faint smudge as a person", () => {
+    expect(
+      showsPerson({ width: 1, height: 1, alpha: new Uint8ClampedArray([60]) }),
+    ).toBe(false);
+  });
+});
+
 describe("showsPerson", () => {
   it("spots an empty mask, so a failed read is reported", () => {
     expect(showsPerson(fromRedChannel(new Uint8Array(8), 2, 1))).toBe(false);

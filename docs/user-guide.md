@@ -62,5 +62,5 @@ The **i** button next to the app name shows the version, copyright, license and 
 ## Privacy
 
 - Video is processed on your computer and is not recorded.
-- `H` changes the preview: video, silhouette (your shape in one color) or skeleton only. Tracking continues when the video is hidden. A silhouette still shows body shape and posture. If the shape can't be drawn, the preview says so and shows the skeleton only.
+- `H` changes the preview: video, silhouette (your shape in one color) or skeleton only. Tracking continues when the video is hidden. A silhouette still shows body shape and posture. Its fingers are separate while an arm or hand is Live and the hand is trusted; otherwise hands look like soft mittens. If the shape can't be drawn, the preview says so and shows the skeleton only.
 - Tell anyone who may appear in the camera's view that it is on.

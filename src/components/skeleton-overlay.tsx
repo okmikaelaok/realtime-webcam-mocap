@@ -4,6 +4,12 @@ import { HAND_CONNECTIONS } from "@/tracking/hand-tracker";
 import { POSE_CONNECTIONS } from "@/tracking/pose-tracker";
 import type { SilhouetteMask } from "@/tracking/silhouette-mask";
 import type { TrackingFrame } from "@/tracking/use-pose-tracking";
+import {
+  buildHandShape,
+  clearAroundFingers,
+  findClearing,
+  paintHandShape,
+} from "./hand-silhouette";
 import { SKELETON_PALETTES, type SkeletonBackground } from "./skeleton-colors";
 import { buildFigure, type Figure } from "./skeleton-figure";
 
@@ -17,7 +23,7 @@ interface SkeletonOverlayProps {
 }
 
 const LOW_VISIBILITY_ALPHA = 0.6;
-const SILHOUETTE_RGB = [191, 219, 254];
+const SILHOUETTE_COLOR = "rgb(191 219 254)";
 
 const paintSilhouette = (
   maskCanvas: HTMLCanvasElement,
@@ -29,10 +35,12 @@ const paintSilhouette = (
   if (!maskContext) return;
   const image = maskContext.createImageData(mask.width, mask.height);
   for (let index = 0; index < mask.alpha.length; index++) {
-    image.data.set(SILHOUETTE_RGB, index * 4);
     image.data[index * 4 + 3] = mask.alpha[index];
   }
   maskContext.putImageData(image, 0, 0);
+  maskContext.globalCompositeOperation = "source-in";
+  maskContext.fillStyle = SILHOUETTE_COLOR;
+  maskContext.fillRect(0, 0, mask.width, mask.height);
 };
 
 const paintFigure = (
@@ -116,6 +124,23 @@ export function SkeletonOverlay({
           paintedMask = mask;
         }
         context.drawImage(maskCanvas, 0, 0, width, height);
+        const { handOutlines, imageLandmarks } = frameRef.current!;
+        for (const side of ["left", "right"] as const) {
+          const clearing =
+            imageLandmarks &&
+            findClearing(
+              handOutlines[side],
+              imageLandmarks,
+              side,
+              width,
+              height,
+            );
+          if (clearing) clearAroundFingers(context, clearing);
+        }
+        for (const hand of [handOutlines.left, handOutlines.right]) {
+          const shape = buildHandShape(hand, width, height);
+          if (shape) paintHandShape(context, shape, SILHOUETTE_COLOR);
+        }
       }
 
       const landmarks = frameRef.current?.imageLandmarks;
